@@ -4,7 +4,7 @@
 
 Every icon of the `layered`, `duotone` and `line` styles is available through
 `KubaiIcon`, which draws the icon with `SvgViewer` and optionally plays its
-hover motion.
+hover motion. The defaults of every icon are set with `use_init_kubai_icons`.
 
 ## Usage
 
@@ -39,16 +39,46 @@ KubaiIcon::line(line::lock())
 The `duotone` and `line` functions return references to static icons. The `ALL`
 of each module lists every icon by name, for icon pickers.
 
+## Defaults
+
+Icons without an explicit option use black, 24px and no motion. Change the
+defaults for the whole app with `use_init_kubai_icons` in the root component:
+
+```rust
+use freya::prelude::*;
+use kubai_icons_freya::{
+    KubaiIcon,
+    KubaiIconsConfig,
+    layered,
+    use_init_kubai_icons,
+};
+
+fn app() -> impl IntoElement {
+    use_init_kubai_icons(
+        KubaiIconsConfig::new()
+            .color((40, 40, 40))
+            .size(28.)
+            .animated(true),
+    );
+
+    KubaiIcon::layered(layered::folder())
+}
+```
+
+It returns the `State<KubaiIconsConfig>` so the defaults can be changed later.
+Per-icon `.color()`, `.size()` and `.animated()` override the defaults.
+
 ## Options
 
 | Method | Description |
 | --- | --- |
-| `color(impl Into<Color>)` | The icon color. Defaults to the theme text color. |
-| `size(f32)` | The width and height of the icon in pixels. Defaults to `24.`. |
-| `animated(bool)` | Plays the hover motion of the icon. Defaults to `false`. |
+| `color(impl Into<Color>)` | The icon color. Defaults to the configured color, black otherwise. |
+| `size(f32)` | The width and height of the icon in pixels. Defaults to the configured size, `24.` otherwise. |
+| `animated(bool)` | Plays the hover motion of the icon. Defaults to the configured value, `false` otherwise. |
 
 The hover motion of `layered` icons rasterizes an SVG with a blur filter every
-frame, so it costs more than `duotone` and `line`.
+frame, so it costs more than `duotone` and `line`. When Freya turns animations
+off, icons snap to their pose instead of playing frames.
 
 ## Demo
 

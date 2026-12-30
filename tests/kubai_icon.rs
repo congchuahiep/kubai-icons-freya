@@ -5,7 +5,9 @@ use freya::{
     prelude::*,
 };
 use freya_testing::prelude::*;
-use kubai_icons_freya::{KubaiIcon, duotone, layered, line};
+use kubai_icons_freya::{
+    KubaiIcon, KubaiIconsConfig, duotone, layered, line, use_init_kubai_icons,
+};
 
 fn handles(test: &TestingRunner) -> Vec<ImageHandle> {
     test.query(&find::element_type::<ImageElement>())
@@ -92,5 +94,66 @@ fn animated_icon_draws_frames_on_hover() {
     assert!(
         moving[0] != rest[0],
         "a hovered animated icon should draw newer frames"
+    );
+}
+
+#[test]
+fn config_sets_defaults() {
+    fn app() -> impl IntoElement {
+        use_init_kubai_icons(KubaiIconsConfig::new().size(48.).animated(true));
+
+        rect()
+            .expanded()
+            .center()
+            .child(KubaiIcon::layered(layered::folder()))
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+    let rest = handles(&test);
+    assert_eq!(rest.len(), 1);
+    let dimensions = rest[0].image.dimensions();
+    assert_eq!((dimensions.width, dimensions.height), (48, 48));
+
+    test.move_cursor_to((250., 250.));
+    test.poll(Duration::from_millis(4), Duration::from_millis(120));
+    test.sync_and_update();
+
+    let moving = handles(&test);
+    assert_eq!(moving.len(), 1);
+    assert!(
+        moving[0] != rest[0],
+        "the configured motion should play on hover"
+    );
+}
+
+#[test]
+fn instance_overrides_config() {
+    fn app() -> impl IntoElement {
+        use_init_kubai_icons(KubaiIconsConfig::new().size(40.).animated(true));
+
+        rect().expanded().center().child(
+            KubaiIcon::layered(layered::folder())
+                .size(16.)
+                .animated(false),
+        )
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+    let rest = handles(&test);
+    assert_eq!(rest.len(), 1);
+    let dimensions = rest[0].image.dimensions();
+    assert_eq!((dimensions.width, dimensions.height), (16, 16));
+
+    test.move_cursor_to((250., 250.));
+    test.poll(Duration::from_millis(4), Duration::from_millis(120));
+    test.sync_and_update();
+
+    let hovered = handles(&test);
+    assert_eq!(hovered.len(), 1);
+    assert!(
+        hovered[0] == rest[0],
+        "the instance motion override should keep the icon still"
     );
 }

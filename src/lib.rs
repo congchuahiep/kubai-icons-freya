@@ -1,7 +1,8 @@
 //! Kubai Icons for Freya.
 //!
 //! Every icon of the [`layered`], [`duotone`] and [`line`] styles is available
-//! through [`KubaiIcon`].
+//! through [`KubaiIcon`]. The defaults of every icon are set with
+//! [`use_init_kubai_icons`].
 //!
 //! # Example
 //!
@@ -109,6 +110,14 @@ impl Styled {
             Self::Line { look, paint } => players.line.frame(*look, now, paint),
         }
     }
+
+    fn jump(&self, players: &mut Players, hovered: bool) {
+        match self {
+            Self::Layered { .. } => players.layered.jump(hovered),
+            Self::Duotone { .. } => players.duotone.jump(hovered),
+            Self::Line { .. } => players.line.reset(),
+        }
+    }
 }
 
 /// The motion state of the icon on screen.
@@ -119,27 +128,105 @@ struct Players {
     line: line::Player,
 }
 
+/// The default values of [`KubaiIcon`] when an icon sets none of them.
+///
+/// Provide it to the app with [`use_init_kubai_icons`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct KubaiIconsConfig {
+    color: Color,
+    size: f32,
+    animated: bool,
+}
+
+impl Default for KubaiIconsConfig {
+    fn default() -> Self {
+        Self {
+            color: Color::BLACK,
+            size: 24.,
+            animated: false,
+        }
+    }
+}
+
+impl KubaiIconsConfig {
+    /// The defaults: black icons of 24px with the hover motion off.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The icon color.
+    pub fn color(mut self, color: impl Into<Color>) -> Self {
+        self.color = color.into();
+        self
+    }
+
+    /// The icon width and height in pixels.
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Whether the icons play their hover motion.
+    pub fn animated(mut self, animated: bool) -> Self {
+        self.animated = animated;
+        self
+    }
+}
+
+/// Provide the default [`KubaiIconsConfig`] to the icons below this component.
+///
+/// Returns the state of the configuration, so it can be changed later.
+///
+/// # Example
+///
+/// ```rust
+/// use freya::prelude::*;
+/// use kubai_icons_freya::{
+///     KubaiIcon,
+///     KubaiIconsConfig,
+///     layered,
+///     use_init_kubai_icons,
+/// };
+///
+/// fn app() -> impl IntoElement {
+///     use_init_kubai_icons(
+///         KubaiIconsConfig::new()
+///             .color((40, 40, 40))
+///             .size(28.)
+///             .animated(true),
+///     );
+///
+///     KubaiIcon::layered(layered::folder())
+/// }
+/// ```
+pub fn use_init_kubai_icons(config: KubaiIconsConfig) -> State<KubaiIconsConfig> {
+    use_hook(|| {
+        let state = State::create(config);
+        provide_context(state);
+        state
+    })
+}
+
 /// Draws a Kubai icon.
 ///
-/// The hover motion of the icon is off by default, enable it with [`Self::animated`].
+/// Icons without an explicit option take its value from [`KubaiIconsConfig`],
+/// or from the defaults when no configuration is provided.
 #[derive(PartialEq)]
 pub struct KubaiIcon {
     source: Source,
     color: Option<Color>,
-    size: f32,
-    animated: bool,
+    size: Option<f32>,
+    animated: Option<bool>,
     key: DiffKey,
 }
 
 impl KubaiIcon {
-    const DEFAULT_SIZE: f32 = 24.;
-
     fn new(source: Source) -> Self {
         Self {
             source,
             color: None,
-            size: Self::DEFAULT_SIZE,
-            animated: false,
+            size: None,
+            animated: None,
             key: DiffKey::None,
         }
     }
@@ -159,21 +246,23 @@ impl KubaiIcon {
         Self::new(Source::Line(icon))
     }
 
-    /// The color of the icon. Defaults to the theme text color.
+    /// The color of the icon. Defaults to the configured color, black otherwise.
     pub fn color(mut self, color: impl Into<Color>) -> Self {
         self.color = Some(color.into());
         self
     }
 
-    /// The width and height of the icon in pixels. Defaults to 24.
+    /// The width and height of the icon in pixels.
+    /// Defaults to the configured size, 24 otherwise.
     pub fn size(mut self, size: f32) -> Self {
-        self.size = size;
+        self.size = Some(size);
         self
     }
 
-    /// Whether the icon plays its motion while hovered. Defaults to `false`.
+    /// Whether the icon plays its motion while hovered.
+    /// Defaults to the configured value, `false` otherwise.
     pub fn animated(mut self, animated: bool) -> Self {
-        self.animated = animated;
+        self.animated = Some(animated);
         self
     }
 }
@@ -187,21 +276,25 @@ impl KeyExt for KubaiIcon {
 impl Component for KubaiIcon {
     fn render(&self) -> impl IntoElement {
         let source = self.source;
-        let color = self
-            .color
-            .unwrap_or_else(|| get_theme_or_default().read().color(ColorRole::TextPrimary));
+        let config = try_consume_context::<State<KubaiIconsConfig>>();
+        let defaults = config
+            .map(|config| config.read().clone())
+            .unwrap_or_default();
+        let color = self.color.unwrap_or(defaults.color);
+        let size = self.size.unwrap_or(defaults.size);
+        let animated = self.animated.unwrap_or(defaults.animated);
         let styled = Styled::new(source, color);
 
         let mut frame = use_state(|| styled.rest());
-        let mut last = use_state(|| (source, color));
+        let mut last = use_state(|| (source, color, animated));
         let mut players = use_state(Players::default);
         let mut playing = use_state(|| false);
         let mut task = use_state::<Option<TaskHandle>>(|| None);
         let start = use_hook(Instant::now);
 
-        // Redraw the rest pose and reset the motion when the icon or its color changes.
-        if *last.peek() != (source, color) {
-            last.set((source, color));
+        // Redraw the rest pose and reset the motion when the icon, its color or its motion changes.
+        if *last.peek() != (source, color, animated) {
+            last.set((source, color, animated));
             if let Some(task) = task.write().take() {
                 task.cancel();
             }
@@ -211,10 +304,10 @@ impl Component for KubaiIcon {
         }
 
         let mut viewer = SvgViewer::new(Bytes::from(frame.read().clone().into_bytes()))
-            .width(Size::px(self.size))
-            .height(Size::px(self.size));
+            .width(Size::px(size))
+            .height(Size::px(size));
 
-        if self.animated {
+        if animated {
             viewer = viewer
                 .asset_age(AssetAge::zero())
                 .on_pointer_enter(hover_handler(
@@ -251,6 +344,14 @@ fn hover_handler(
 ) -> EventHandler<Event<PointerEventData>> {
     EventHandler::new_current(move |_| {
         let now = || start.elapsed().as_secs_f64() * 1000.;
+        let animation_clock = AnimationClock::get();
+        // A speed past the maximum means the app turned animations off.
+        if animation_clock.speed() > AnimationClock::MAX_SPEED {
+            styled.jump(&mut players.write(), hovered);
+            let (next, _) = styled.frame(&players.read(), now());
+            frame.set(next);
+            return;
+        }
         styled.hover(&mut players.write(), hovered, now());
         if *playing.peek() {
             return;
@@ -277,4 +378,17 @@ fn hover_handler(
         });
         task.set(Some(handle));
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_are_black_24_static() {
+        let config = KubaiIconsConfig::default();
+        assert_eq!(config.color, Color::BLACK);
+        assert_eq!(config.size, 24.);
+        assert!(!config.animated);
+    }
 }
