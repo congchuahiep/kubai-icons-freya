@@ -1,0 +1,17 @@
+[package]
+name = "kubai-icons-freya"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Kubai Icons for Freya."
+keywords = ["gui", "icons", "freya", "kubai"]
+categories = ["gui"]
+readme = "README.md"
+
+[dependencies]
+freya = { version = "0.6.0-alpha.6", default-features = false }
+kubai-icons = "0.38.0"
+
+[dev-dependencies]
+freya = "0.6.0-alpha.6"
+freya-testing = "0.6.0-alpha.6"
