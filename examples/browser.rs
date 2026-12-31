@@ -150,9 +150,14 @@ fn app() -> impl IntoElement {
     let color = use_state(|| Color::BLACK);
     let size = use_state(|| 32usize);
     let copied = use_state(String::new);
+    let scroll_controller = use_scroll_controller(ScrollConfig::default);
 
     let current_style = *style.read();
     let search = query.read().trim().to_ascii_lowercase();
+    use_side_effect_with_deps(&(search.clone(), current_style.index()), move |_| {
+        let mut scroll_controller = scroll_controller;
+        let _ = scroll_controller.scroll_to_y(0.);
+    });
     let filtered: Vec<IconSource> = {
         let catalogs = catalogs.read();
         catalogs[current_style.index()]
@@ -258,6 +263,17 @@ fn app() -> impl IntoElement {
         ]),
         Style::Duotone => rect().into_element(),
     };
+    let clear = if search.is_empty() {
+        rect().into_element()
+    } else {
+        let mut query = query;
+        Button::new()
+            .compact()
+            .flat()
+            .child("Clear")
+            .on_press(move |_| query.set(String::new()))
+            .into_element()
+    };
 
     rect()
         .expanded()
@@ -275,6 +291,7 @@ fn app() -> impl IntoElement {
                         .placeholder("Search icons")
                         .width(Size::px(420.)),
                 )
+                .child(clear)
                 .child(
                     label()
                         .font_size(12.)
@@ -318,9 +335,11 @@ fn app() -> impl IntoElement {
         )
         .child(
             rect().width(Size::fill()).height(Size::fill()).child(
-                VirtualScrollView::new_with_data(data, move |item, data: &ViewData| {
-                    icon_row(item, data, copied)
-                })
+                VirtualScrollView::new_with_data_controlled(
+                    data,
+                    move |item, data: &ViewData| icon_row(item, data, copied),
+                    scroll_controller,
+                )
                 .length(rows)
                 .item_size(ROW_HEIGHT),
             ),

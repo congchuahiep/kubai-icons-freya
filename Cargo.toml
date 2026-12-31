@@ -3,10 +3,14 @@ name = "kubai-icons-freya"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+authors = ["Trần Hoàng Hiệp"]
 description = "Kubai Icons for Freya."
 keywords = ["gui", "icons", "freya", "kubai"]
 categories = ["gui"]
 readme = "README.md"
+homepage = "https://github.com/congchuahiep/kubai-icons-freya"
+repository = "https://github.com/congchuahiep/kubai-icons-freya"
+documentation = "https://docs.rs/kubai-icons-freya"
 
 [dependencies]
 freya = { version = "0.6.0-alpha.6", default-features = false }

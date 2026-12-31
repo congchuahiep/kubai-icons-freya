@@ -1,5 +1,7 @@
 # kubai-icons-freya
 
+[![CI](https://github.com/congchuahiep/kubai-icons-freya/actions/workflows/ci.yml/badge.svg)](https://github.com/congchuahiep/kubai-icons-freya/actions/workflows/ci.yml)
+
 [Kubai Icons](https://icons.kubai.design/) for [Freya](https://freyaui.dev).
 
 Every icon of the `layered`, `duotone` and `line` styles is available through
@@ -7,6 +9,10 @@ Every icon of the `layered`, `duotone` and `line` styles is available through
 hover motion. The defaults of every icon are set with `use_init_kubai_icons`.
 
 ## Usage
+
+```shell
+cargo add kubai-icons-freya freya
+```
 
 ```toml
 [dependencies]
