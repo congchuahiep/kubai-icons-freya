@@ -27,7 +27,7 @@ cargo add kubai-icons-freya freya
 ```toml
 [dependencies]
 freya = "0.6.0-alpha.6"
-kubai-icons-freya = "0.1.0"
+kubai-icons-freya = "0.1.1"
 ```
 
 ```rust
