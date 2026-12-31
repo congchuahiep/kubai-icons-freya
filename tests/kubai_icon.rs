@@ -157,3 +157,156 @@ fn instance_overrides_config() {
         "the instance motion override should keep the icon still"
     );
 }
+
+#[test]
+fn variants_draw_different_images() {
+    fn app() -> impl IntoElement {
+        rect()
+            .horizontal()
+            .expanded()
+            .child(KubaiIcon::line(line::lock()).size(32.))
+            .child(
+                KubaiIcon::line(line::lock())
+                    .size(32.)
+                    .variant(line::Variant::Fill),
+            )
+            .child(KubaiIcon::layered(layered::folder()).size(32.))
+            .child(
+                KubaiIcon::layered(layered::folder())
+                    .size(32.)
+                    .variant(layered::Variant::Soft),
+            )
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+
+    let handles = handles(&test);
+    assert_eq!(handles.len(), 4);
+    assert!(
+        handles[0] != handles[1],
+        "a different line variant should draw a different image"
+    );
+    assert!(
+        handles[2] != handles[3],
+        "a different layered variant should draw a different image"
+    );
+}
+
+#[test]
+fn stroke_width_draws_different_images() {
+    fn app() -> impl IntoElement {
+        rect()
+            .horizontal()
+            .expanded()
+            .child(KubaiIcon::line(line::lock()).size(32.))
+            .child(KubaiIcon::line(line::lock()).size(32.).stroke_width(4.))
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+
+    let handles = handles(&test);
+    assert_eq!(handles.len(), 2);
+    assert!(
+        handles[0] != handles[1],
+        "a different stroke width should draw a different image"
+    );
+}
+
+#[test]
+fn badge_color_draws_different_images() {
+    fn app() -> impl IntoElement {
+        rect()
+            .horizontal()
+            .expanded()
+            .child(KubaiIcon::layered(layered::folder_plus()).size(32.))
+            .child(
+                KubaiIcon::layered(layered::folder_plus())
+                    .size(32.)
+                    .badge((255, 0, 0)),
+            )
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+
+    let handles = handles(&test);
+    assert_eq!(handles.len(), 2);
+    assert!(
+        handles[0] != handles[1],
+        "a different badge color should draw a different image"
+    );
+}
+
+#[test]
+fn selected_changes_layered_icon() {
+    fn app() -> impl IntoElement {
+        rect()
+            .horizontal()
+            .expanded()
+            .child(KubaiIcon::layered(layered::bookmark()).size(32.))
+            .child(
+                KubaiIcon::layered(layered::bookmark())
+                    .size(32.)
+                    .selected(true),
+            )
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+
+    let handles = handles(&test);
+    assert_eq!(handles.len(), 2);
+    assert!(
+        handles[0] != handles[1],
+        "a selected icon should draw a different image"
+    );
+}
+
+#[test]
+fn layout_sets_icon_box() {
+    fn app() -> impl IntoElement {
+        rect()
+            .horizontal()
+            .expanded()
+            .child(
+                KubaiIcon::line(line::lock())
+                    .width(Size::px(40.))
+                    .height(Size::px(30.))
+                    .margin((0., 0., 0., 8.)),
+            )
+            .child(KubaiIcon::line(line::lock()).size(20.))
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+
+    let handles = handles(&test);
+    assert_eq!(handles.len(), 2);
+    let first = handles[0].image.dimensions();
+    let second = handles[1].image.dimensions();
+    assert_eq!((first.width, first.height), (40, 30));
+    assert_eq!((second.width, second.height), (20, 20));
+}
+
+#[test]
+fn async_icon_rasterizes() {
+    fn app() -> impl IntoElement {
+        rect().expanded().center().child(
+            KubaiIcon::layered(layered::folder())
+                .size(32.)
+                .async_rasterization(true),
+        )
+    }
+
+    let mut test = launch_test(app);
+    test.sync_and_update();
+    test.poll(Duration::from_millis(1), Duration::from_millis(120));
+    test.sync_and_update();
+
+    let handles = handles(&test);
+    assert_eq!(handles.len(), 1);
+    let dimensions = handles[0].image.dimensions();
+    assert_eq!((dimensions.width, dimensions.height), (32, 32));
+}

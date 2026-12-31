@@ -75,18 +75,35 @@ Per-icon `.color()`, `.size()` and `.animated()` override the defaults.
 | `color(impl Into<Color>)` | The icon color. Defaults to the configured color, black otherwise. |
 | `size(f32)` | The width and height of the icon in pixels. Defaults to the configured size, `24.` otherwise. |
 | `animated(bool)` | Plays the hover motion of the icon. Defaults to the configured value, `false` otherwise. |
+| `variant(impl Into<KubaiVariant>)` | How a `layered` or `line` icon is drawn. Accepts `layered::Variant` and `line::Variant`. |
+| `stroke_width(f32)` | The stroke width of a `line` icon. Defaults to `2.0`. |
+| `selected(bool)` | The on state of a `layered` icon that supports it, such as a bookmark. |
+| `badge(impl Into<Color>)` | The color of the corner badge, such as a plus. Defaults to the icon tone. |
+| `async_rasterization(bool)` | Rasterizes the icon SVG in the background. Defaults to `false`. |
+
+`KubaiIcon` also implements `LayoutExt`, so builders like `.width(Size)`,
+`.height(Size)` and `.margin(...)` work as on other Freya components. Sizes not
+set by layout builders fall back to the configured size.
 
 The hover motion of `layered` icons rasterizes an SVG with a blur filter every
 frame, so it costs more than `duotone` and `line`. When Freya turns animations
 off, icons snap to their pose instead of playing frames.
 
-## Demo
+## Demos
 
 ```shell
 cargo run --example demo
 ```
 
 Hover the last three icons to see their motion.
+
+```shell
+cargo run --example browser
+```
+
+An icon browser for every icon of the three styles, with search, color, style,
+variant, selected state and size controls. Click a card to copy its code, such
+as `layered::folder()`.
 
 ## Tests
 

@@ -27,4 +27,14 @@ fn app() -> impl IntoElement {
         .child(KubaiIcon::layered(layered::folder_plus()))
         .child(KubaiIcon::duotone(duotone::camera()).color((120, 50, 255)))
         .child(KubaiIcon::line(line::lock()))
+        .child(
+            KubaiIcon::line(line::lock())
+                .variant(line::Variant::Fill)
+                .stroke_width(3.),
+        )
+        .child(
+            KubaiIcon::layered(layered::bookmark())
+                .variant(layered::Variant::Soft)
+                .selected(true),
+        )
 }

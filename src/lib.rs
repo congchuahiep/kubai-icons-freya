@@ -25,6 +25,57 @@ use std::time::Instant;
 use freya::prelude::*;
 pub use kubai_icons::{duotone, layered, line};
 
+/// How a [`layered`] or [`line`] icon is drawn.
+///
+/// Variants of the other style are ignored by the icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KubaiVariant {
+    /// Layered icons with solid fills and white marks.
+    Color,
+    /// Layered icons with fills lifted toward white.
+    Soft,
+    /// Line icons with lines in one color.
+    Outline,
+    /// Line icons whose inner parts use the light tone.
+    LineDuo,
+    /// Line icons with closed shapes filled.
+    Fill,
+    /// Line icons with dark lines over light filled areas.
+    SolidTint,
+}
+
+impl From<layered::Variant> for KubaiVariant {
+    fn from(variant: layered::Variant) -> Self {
+        match variant {
+            layered::Variant::Color => Self::Color,
+            layered::Variant::Soft => Self::Soft,
+        }
+    }
+}
+
+impl From<line::Variant> for KubaiVariant {
+    fn from(variant: line::Variant) -> Self {
+        match variant {
+            line::Variant::Outline => Self::Outline,
+            line::Variant::LineDuo => Self::LineDuo,
+            line::Variant::Fill => Self::Fill,
+            line::Variant::SolidTint => Self::SolidTint,
+        }
+    }
+}
+
+/// The values that decide what one icon draws.
+#[derive(Clone, Copy, PartialEq)]
+struct Resolved {
+    source: Source,
+    color: Color,
+    variant: Option<KubaiVariant>,
+    stroke_width: Option<f32>,
+    badge: Option<Color>,
+    selected: bool,
+    animated: bool,
+}
+
 /// The icon and style a [`KubaiIcon`] draws.
 #[derive(Clone, Copy)]
 enum Source {
@@ -61,35 +112,69 @@ enum Styled {
     },
 }
 
+fn badge_hex(color: Color) -> String {
+    format!("#{:02X}{:02X}{:02X}", color.r(), color.g(), color.b())
+}
+
 impl Styled {
-    fn new(source: Source, color: Color) -> Self {
+    fn new(resolved: Resolved) -> Self {
+        let Resolved {
+            source,
+            color,
+            variant,
+            stroke_width,
+            badge,
+            ..
+        } = resolved;
         let rgb = [color.r(), color.g(), color.b()];
+        let badge_rgb = badge.map(|badge| [badge.r(), badge.g(), badge.b()]);
         match source {
             Source::Layered(icon) => {
                 let mut paint = layered::paint(rgb);
-                paint.badge = icon.tone();
+                paint.badge = badge_rgb.or(icon.tone());
+                paint.variant = match variant {
+                    Some(KubaiVariant::Soft) => layered::Variant::Soft,
+                    _ => layered::Variant::Color,
+                };
                 Self::Layered { icon, paint }
             }
-            Source::Duotone(icon) => Self::Duotone {
-                icon,
-                paint: duotone::paint(rgb),
-            },
+            Source::Duotone(icon) => {
+                let mut paint = duotone::paint(rgb);
+                if let Some(badge) = badge {
+                    paint.badge = badge_hex(badge);
+                }
+                Self::Duotone { icon, paint }
+            }
             Source::Line(icon) => {
                 let mut paint = line::paint(rgb);
-                if let Some(tone) = icon.tone() {
+                if let Some(badge) = badge {
+                    paint.badge = badge_hex(badge);
+                } else if let Some(tone) = icon.tone() {
                     paint.badge = tone.to_string();
                 }
+                let variant = match variant {
+                    Some(KubaiVariant::LineDuo) => line::Variant::LineDuo,
+                    Some(KubaiVariant::Fill) => line::Variant::Fill,
+                    Some(KubaiVariant::SolidTint) => line::Variant::SolidTint,
+                    _ => line::Variant::Outline,
+                };
+                let stroke_width = stroke_width.map(f64::from).unwrap_or(line::REGULAR_WIDTH);
                 Self::Line {
-                    look: icon.look(line::Variant::default(), line::REGULAR_WIDTH),
+                    look: icon.look(variant, stroke_width),
                     paint,
                 }
             }
         }
     }
 
-    fn rest(&self) -> String {
+    fn rest(&self, players: &mut Players, selected: bool, now: f64) -> String {
         match self {
-            Self::Layered { icon, paint } => icon.svg(paint),
+            Self::Layered { icon, paint } => {
+                let player = &mut players.layered;
+                player.select(icon, selected, now);
+                player.jump(false);
+                player.frame(icon, now, paint).0
+            }
             Self::Duotone { icon, paint } => icon.svg(paint),
             Self::Line { look, paint } => look.svg(paint),
         }
@@ -215,8 +300,13 @@ pub fn use_init_kubai_icons(config: KubaiIconsConfig) -> State<KubaiIconsConfig>
 pub struct KubaiIcon {
     source: Source,
     color: Option<Color>,
-    size: Option<f32>,
+    variant: Option<KubaiVariant>,
+    stroke_width: Option<f32>,
+    badge: Option<Color>,
+    selected: bool,
     animated: Option<bool>,
+    async_rasterization: bool,
+    layout: LayoutData,
     key: DiffKey,
 }
 
@@ -225,8 +315,13 @@ impl KubaiIcon {
         Self {
             source,
             color: None,
-            size: None,
+            variant: None,
+            stroke_width: None,
+            badge: None,
+            selected: false,
             animated: None,
+            async_rasterization: false,
+            layout: LayoutData::default(),
             key: DiffKey::None,
         }
     }
@@ -255,7 +350,33 @@ impl KubaiIcon {
     /// The width and height of the icon in pixels.
     /// Defaults to the configured size, 24 otherwise.
     pub fn size(mut self, size: f32) -> Self {
-        self.size = Some(size);
+        self.layout.width = Size::px(size);
+        self.layout.height = Size::px(size);
+        self
+    }
+
+    /// How the icon is drawn. Applies to [`layered`] and [`line`] icons.
+    pub fn variant(mut self, variant: impl Into<KubaiVariant>) -> Self {
+        self.variant = Some(variant.into());
+        self
+    }
+
+    /// The stroke width of a [`line`] icon.
+    pub fn stroke_width(mut self, stroke_width: f32) -> Self {
+        self.stroke_width = Some(stroke_width);
+        self
+    }
+
+    /// The color of the corner badge, such as a plus or a check.
+    /// Defaults to the icon tone.
+    pub fn badge(mut self, badge: impl Into<Color>) -> Self {
+        self.badge = Some(badge.into());
+        self
+    }
+
+    /// Whether a [`layered`] icon with an on state, such as a bookmark, is selected.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
         self
     }
 
@@ -263,6 +384,13 @@ impl KubaiIcon {
     /// Defaults to the configured value, `false` otherwise.
     pub fn animated(mut self, animated: bool) -> Self {
         self.animated = Some(animated);
+        self
+    }
+
+    /// Whether the icon rasterizes its SVG in the background.
+    /// Defaults to `false`.
+    pub fn async_rasterization(mut self, async_rasterization: bool) -> Self {
+        self.async_rasterization = async_rasterization;
         self
     }
 }
@@ -273,41 +401,66 @@ impl KeyExt for KubaiIcon {
     }
 }
 
+impl LayoutExt for KubaiIcon {
+    fn layout_mut(&mut self) -> &mut LayoutData {
+        &mut self.layout
+    }
+}
+
+impl ContainerExt for KubaiIcon {}
+
 impl Component for KubaiIcon {
     fn render(&self) -> impl IntoElement {
-        let source = self.source;
         let config = try_consume_context::<State<KubaiIconsConfig>>();
         let defaults = config
             .map(|config| config.read().clone())
             .unwrap_or_default();
-        let color = self.color.unwrap_or(defaults.color);
-        let size = self.size.unwrap_or(defaults.size);
-        let animated = self.animated.unwrap_or(defaults.animated);
-        let styled = Styled::new(source, color);
+        let resolved = Resolved {
+            source: self.source,
+            color: self.color.unwrap_or(defaults.color),
+            variant: self.variant,
+            stroke_width: self.stroke_width,
+            badge: self.badge,
+            selected: self.selected,
+            animated: self.animated.unwrap_or(defaults.animated),
+        };
+        let styled = Styled::new(resolved);
 
-        let mut frame = use_state(|| styled.rest());
-        let mut last = use_state(|| (source, color, animated));
+        let start = use_hook(Instant::now);
+        let mut frame = use_state(String::new);
+        let mut last = use_state(|| None::<Resolved>);
         let mut players = use_state(Players::default);
         let mut playing = use_state(|| false);
         let mut task = use_state::<Option<TaskHandle>>(|| None);
-        let start = use_hook(Instant::now);
 
-        // Redraw the rest pose and reset the motion when the icon, its color or its motion changes.
-        if *last.peek() != (source, color, animated) {
-            last.set((source, color, animated));
+        // Redraw the rest pose and reset the motion when the icon settings change.
+        if *last.peek() != Some(resolved) {
+            last.set(Some(resolved));
             if let Some(task) = task.write().take() {
                 task.cancel();
             }
             playing.set(false);
             players.set(Players::default());
-            frame.set(styled.rest());
+            let now = start.elapsed().as_secs_f64() * 1000.;
+            let rest = styled.rest(&mut players.write(), resolved.selected, now);
+            frame.set(rest);
         }
 
+        let mut layout = self.layout.clone();
+        if layout.width == Size::Inner {
+            layout.width = Size::px(defaults.size);
+        }
+        if layout.height == Size::Inner {
+            layout.height = Size::px(defaults.size);
+        }
+        // Keep the motion frames synchronous so a hovered icon never flickers.
+        let async_rasterization = self.async_rasterization && !*playing.peek();
         let mut viewer = SvgViewer::new(Bytes::from(frame.read().clone().into_bytes()))
-            .width(Size::px(size))
-            .height(Size::px(size));
+            .layout(layout)
+            .async_rasterization(async_rasterization)
+            .show_loader(false);
 
-        if animated {
+        if resolved.animated {
             viewer = viewer
                 .asset_age(AssetAge::zero())
                 .on_pointer_enter(hover_handler(
