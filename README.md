@@ -1,8 +1,18 @@
-# kubai-icons-freya
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kubai087/kubai-icons/refs/heads/master/site/src/app/icon.svg" width="72" height="72" alt="" />
+</p>
 
-[![CI](https://github.com/congchuahiep/kubai-icons-freya/actions/workflows/ci.yml/badge.svg)](https://github.com/congchuahiep/kubai-icons-freya/actions/workflows/ci.yml)
+<h1 align="center">kubai-icons-freya</h1>
 
-[Kubai Icons](https://icons.kubai.design/) for [Freya](https://freyaui.dev).
+<p align="center">
+  <a href="https://github.com/congchuahiep/kubai-icons-freya/actions/workflows/ci.yml"><img src="https://github.com/congchuahiep/kubai-icons-freya/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://crates.io/crates/kubai-icons-freya"><img src="https://img.shields.io/crates/v/kubai-icons-freya.svg" alt="crates.io" /></a>
+  <a href="https://docs.rs/kubai-icons-freya"><img src="https://img.shields.io/docsrs/kubai-icons-freya" alt="docs.rs" /></a>
+</p>
+
+<p align="center">
+  <strong>More than 5,600 <a href="https://icons.kubai.design/">Kubai Icons</a> in three styles for <a href="https://freyaui.dev">Freya</a>, with their hover motion.</strong>
+</p>
 
 Every icon of the `layered`, `duotone` and `line` styles is available through
 `KubaiIcon`, which draws the icon with `SvgViewer` and optionally plays its
@@ -95,6 +105,9 @@ The hover motion of `layered` icons rasterizes an SVG with a blur filter every
 frame, so it costs more than `duotone` and `line`. When Freya turns animations
 off, icons snap to their pose instead of playing frames.
 
+For crisp edges on 1x screens, draw `line` icons at 24px and `layered` icons at
+20px or larger, as the Kubai Icons README recommends.
+
 ## Demos
 
 ```shell
@@ -111,6 +124,10 @@ An icon browser for every icon of the three styles, with search, color, style,
 variant, selected state and size controls. Click a card to copy its code, such
 as `layered::folder()`.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/congchuahiep/kubai-icons-freya/main/public/browser-example.png" alt="The icon browser showing a grid of Kubai icons with search, color, style, variant, selected state and size controls" width="800" />
+</p>
+
 ## Tests
 
 ```shell
@@ -119,5 +136,5 @@ cargo test
 
 ## License
 
-MIT. Icons come from [Kubai Icons](https://github.com/kubai087/kubai-icons),
-MIT licensed.
+MIT. Icons come from [Kubai Icons](https://icons.kubai.design/), MIT licensed.
+The Kubai name and logo belong to Kubai Icons.
