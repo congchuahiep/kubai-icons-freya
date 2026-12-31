@@ -86,16 +86,16 @@ Per-icon `.color()`, `.size()` and `.animated()` override the defaults.
 
 ## Options
 
-| Method | Description |
-| --- | --- |
-| `color(impl Into<Color>)` | The icon color. Defaults to the configured color, black otherwise. |
-| `size(f32)` | The width and height of the icon in pixels. Defaults to the configured size, `24.` otherwise. |
-| `animated(bool)` | Plays the hover motion of the icon. Defaults to the configured value, `false` otherwise. |
-| `variant(impl Into<KubaiVariant>)` | How a `layered` or `line` icon is drawn. Accepts `layered::Variant` and `line::Variant`. |
-| `stroke_width(f32)` | The stroke width of a `line` icon. Defaults to `2.0`. |
-| `selected(bool)` | The on state of a `layered` icon that supports it, such as a bookmark. |
-| `badge(impl Into<Color>)` | The color of the corner badge, such as a plus. Defaults to the icon tone. |
-| `async_rasterization(bool)` | Rasterizes the icon SVG in the background. Defaults to `false`. |
+| Method                              | Description                                                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `.color(impl Into<Color>)`          | The icon color. Defaults to the configured color, black otherwise.                            |
+| `.size(f32)`                        | The width and height of the icon in pixels. Defaults to the configured size, `24.` otherwise. |
+| `.animated(bool)`                   | Plays the hover motion of the icon. Defaults to the configured value, `false` otherwise.      |
+| `.variant(impl Into<KubaiVariant>)` | How a `layered` or `line` icon is drawn. Accepts `layered::Variant` and `line::Variant`.      |
+| `.stroke_width(f32)`                | The stroke width of a `line` icon. Defaults to `2.0`.                                         |
+| `.selected(bool)`                   | The on state of a `layered` icon that supports it, such as a bookmark.                        |
+| `.badge(impl Into<Color>)`          | The color of the corner badge, such as a plus. Defaults to the icon tone.                     |
+| `.async_rasterization(bool)`        | Rasterizes the icon SVG in the background. Defaults to `false`.                               |
 
 `KubaiIcon` also implements `LayoutExt`, so builders like `.width(Size)`,
 `.height(Size)` and `.margin(...)` work as on other Freya components. Sizes not
@@ -104,9 +104,6 @@ set by layout builders fall back to the configured size.
 The hover motion of `layered` icons rasterizes an SVG with a blur filter every
 frame, so it costs more than `duotone` and `line`. When Freya turns animations
 off, icons snap to their pose instead of playing frames.
-
-For crisp edges on 1x screens, draw `line` icons at 24px and `layered` icons at
-20px or larger, as the Kubai Icons README recommends.
 
 ## Demos
 
