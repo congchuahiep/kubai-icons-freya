@@ -14,6 +14,7 @@ documentation = "https://docs.rs/kubai-icons-freya"
 
 [dependencies]
 freya = { version = "0.6.0-alpha.6", default-features = false }
+freya-core = { version = "0.6.0-alpha.6", default-features = false }
 kubai-icons = "0.38.0"
 
 [dev-dependencies]

@@ -1989,6 +1989,7 @@ name = "kubai-icons-freya"
 version = "0.1.1"
 dependencies = [
  "freya",
+ "freya-core",
  "freya-testing",
  "kubai-icons",
 ]

@@ -91,6 +91,8 @@ Per-icon `.color()`, `.size()` and `.animated()` override the defaults.
 | `.color(impl Into<Color>)`          | The icon color. Defaults to the configured color, black otherwise.                            |
 | `.size(f32)`                        | The width and height of the icon in pixels. Defaults to the configured size, `24.` otherwise. |
 | `.animated(bool)`                   | Plays the hover motion of the icon. Defaults to the configured value, `false` otherwise.      |
+| `.animate_when(bool, KubaiAnimation)` | Drives the motion from an external flag instead of pointer hover. Needs `.animated(true)`. |
+| `.animation_speed(f32)`              | Multiplier for every motion of the icon, pointer hover and `animate_when`. Defaults to `1.0`. |
 | `.variant(impl Into<KubaiVariant>)` | How a `layered` or `line` icon is drawn. Accepts `layered::Variant` and `line::Variant`.      |
 | `.stroke_width(f32)`                | The stroke width of a `line` icon. Defaults to `2.0`.                                         |
 | `.selected(bool)`                   | The on state of a `layered` icon that supports it, such as a bookmark.                        |
@@ -105,13 +107,59 @@ The hover motion of `layered` icons rasterizes an SVG with a blur filter every
 frame, so it costs more than `duotone` and `line`. When Freya turns animations
 off, icons snap to their pose instead of playing frames.
 
+## Controlled motion
+
+To animate an icon while the pointer hovers a larger component, such as a row,
+hold the hover state and pass it with `animate_when`:
+
+```rust
+let mut hovered = use_state(|| false);
+
+rect()
+    .on_pointer_enter(move |_| hovered.set(true))
+    .on_pointer_leave(move |_| hovered.set(false))
+    .child(
+        KubaiIcon::layered(layered::folder())
+            .animated(true)
+            .animate_when(*hovered.read(), KubaiAnimation::Loop),
+    )
+    .child("Title")
+```
+
+`KubaiAnimation::Loop` repeats the motion while the flag is true.
+`KubaiAnimation::Once` plays one cycle on each false to true change and queues
+at most one more cycle if the flag rises again while playing. Both finish the
+current cycle before stopping when the flag becomes false. A cycle is one `line`
+motion span, or the hover-in and hover-out motion for `layered` and `duotone`.
+`.animated(true)` is still required. `.animation_speed(f32)` scales the speed of
+all motion of the icon, including pointer hover and `animate_when`.
+
+## Converting to `SvgViewer`
+
+A component that takes an `SvgViewer` can receive the icon at rest with
+`into_svg_viewer()`, `into_svg_viewer_with_config(&config)` or `SvgViewer::from(icon)`:
+
+```rust
+let viewer = KubaiIcon::layered(layered::folder()).into_svg_viewer();
+let viewer = SvgViewer::from(KubaiIcon::duotone(duotone::camera()));
+```
+
+When created during render, the viewer inherits `KubaiIconsConfig` from
+`use_init_kubai_icons`. Outside a Freya context it uses the defaults, or the
+config passed to `into_svg_viewer_with_config`. The converted viewer embeds the
+resolved colors in its SVG and does not play hover motion. Components that can
+accept `Element` or `impl IntoElement` should take `KubaiIcon` directly to keep
+the motion.
+
 ## Demos
 
 ```shell
 cargo run --example demo
 ```
 
-Hover the last three icons to see their motion.
+Four rows demonstrate `animate_when` with `Loop`, `Once` and different
+`animation_speed` values across styles. Hover a row to drive its icon from the
+row's hover.
 
 ```shell
 cargo run --example browser
